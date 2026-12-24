@@ -1,0 +1,4 @@
+bin/
+.quantumshield/
+.venv/
+__pycache__/

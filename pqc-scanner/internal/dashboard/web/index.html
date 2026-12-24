@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QuantumShield Dashboard</title>
+<style>
+:root{--bg:#f6f7f9;--fg:#1c2330;--card:#fff;--line:#dfe3ea;--vuln:#d64545;--weak:#e0932b;--safe:#2f9e6b;--unk:#7b8494}
+@media(prefers-color-scheme:dark){:root{--bg:#12161d;--fg:#e6e9ef;--card:#1b212b;--line:#2c3441}}
+*{box-sizing:border-box}body{margin:0;font:14px system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+header{padding:16px 24px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+h1{font-size:18px;margin:0}main{padding:24px;max-width:1200px;margin:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px}
+.card b{display:block;font-size:28px}.card span{color:var(--unk)}
+.bar{display:flex;height:14px;border-radius:7px;overflow:hidden;background:var(--line);margin-top:8px}
+.bar i{display:block}.v{background:var(--vuln)}.w{background:var(--weak)}.s{background:var(--safe)}.u{background:var(--unk)}
+.tools{display:flex;gap:8px;margin:16px 0;flex-wrap:wrap}
+input,select{padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--fg)}
+input{flex:1;min-width:200px}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line)}
+th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{cursor:pointer;user-select:none}td.loc{word-break:break-all}
+.pill{padding:2px 8px;border-radius:10px;color:#fff;font-size:12px;white-space:nowrap}
+small{color:var(--unk)}
+</style>
+<header><h1>QuantumShield &middot; PQC Readiness</h1><small id="upd"></small></header>
+<main>
+<div class="cards">
+  <div class="card"><span>Readiness score</span><b id="score">–</b><div class="bar" id="bar"></div></div>
+  <div class="card"><span>Quantum-vulnerable</span><b id="nv" style="color:var(--vuln)">–</b></div>
+  <div class="card"><span>Weakened / legacy</span><b id="nw" style="color:var(--weak)">–</b></div>
+  <div class="card"><span>Quantum-safe</span><b id="ns" style="color:var(--safe)">–</b></div>
+  <div class="card"><span>Total findings</span><b id="nt">–</b></div>
+</div>
+<div class="tools">
+  <input id="q" placeholder="Search algorithm, location, detail…">
+  <select id="fr"><option value="">All risks</option><option>quantum-vulnerable</option><option>quantum-weakened</option><option>quantum-safe</option><option>unknown</option></select>
+  <select id="fs"><option value="">All sources</option><option>tls</option><option>certificate</option><option>code</option></select>
+</div>
+<table><thead><tr><th data-k="risk">Risk<th data-k="source">Source<th data-k="category">Category<th data-k="algorithm">Algorithm<th data-k="location">Location<th>Recommendation</tr></thead><tbody id="rows"></tbody></table>
+</main>
+<script>
+const COL={"quantum-vulnerable":"v","quantum-weakened":"w","quantum-safe":"s",unknown:"u"};
+const SEV={"quantum-vulnerable":3,"quantum-weakened":2,unknown:1,"quantum-safe":0};
+let data=[],sortK="risk",sortDir=-1;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function load(){
+  const r=await (await fetch("/api/report")).json(),s=r.summary;
+  data=r.findings||[];const b=s.by_risk||{};
+  $("score").textContent=s.readiness_score+"%";$("nt").textContent=s.total;
+  $("nv").textContent=b["quantum-vulnerable"]||0;$("nw").textContent=b["quantum-weakened"]||0;$("ns").textContent=b["quantum-safe"]||0;
+  $("bar").innerHTML=Object.keys(COL).map(k=>`<i class="${COL[k]}" style="width:${s.total?100*(b[k]||0)/s.total:0}%"></i>`).join("");
+  $("upd").textContent="updated "+new Date().toLocaleTimeString();draw();
+}
+function draw(){
+  const q=$("q").value.toLowerCase(),fr=$("fr").value,fs=$("fs").value;
+  const rows=data.filter(f=>(!fr||f.risk===fr)&&(!fs||f.source===fs)&&(!q||(f.algorithm+f.location+(f.detail||"")+f.category).toLowerCase().includes(q)));
+  rows.sort((a,c)=>{const x=sortK==="risk"?SEV[a.risk]:a[sortK],y=sortK==="risk"?SEV[c.risk]:c[sortK];return (x>y?1:x<y?-1:0)*sortDir});
+  $("rows").innerHTML=rows.map(f=>`<tr><td><span class="pill ${COL[f.risk]}">${esc(f.risk)}</span><td>${esc(f.source)}<td>${esc(f.category)}<td>${esc(f.algorithm)}<td class="loc">${esc(f.location)}<br><small>${esc(f.detail)}</small><td>${esc(f.recommendation)}`).join("")||'<tr><td colspan=6>No findings. Run a scan first.';
+}
+document.querySelectorAll("th[data-k]").forEach(th=>th.onclick=()=>{const k=th.dataset.k;sortDir=k===sortK?-sortDir:1;sortK=k;draw()});
+["q","fr","fs"].forEach(i=>$(i).oninput=draw);
+load();setInterval(load,5000);
+</script>
+</html>

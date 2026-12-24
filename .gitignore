@@ -1,0 +1,7 @@
+.DS_Store
+bin/
+dist/
+.quantumshield/
+.venv/
+__pycache__/
+*.egg-info/
