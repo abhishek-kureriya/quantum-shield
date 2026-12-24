@@ -35,12 +35,40 @@ or explore results in the built-in local web dashboard.
 
 ## Quick start
 
-    cd pqc-scanner && make install PREFIX=$HOME/.local
+Requires [Go](https://go.dev/dl/) and `make`.
+
+**Option 1: install a `quantumshield` command (one time)**
+
+    cd pqc-scanner
+    make install PREFIX=$HOME/.local
+    echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc   # bash: ~/.bashrc
+    quantumshield version
+
+Re-run `make install PREFIX=$HOME/.local` after pulling new changes. Or use `sudo make install`
+to install into `/usr/local/bin`, which is already on your PATH.
+
+**Option 2: run from the build folder (no install)**
+
+    cd pqc-scanner
+    make build
+    ./bin/quantumshield version
+
+**Option 3: no make**
+
+    cd pqc-scanner
+    go run ./cmd/quantumshield version
+
+Then (use `./bin/quantumshield` instead of `quantumshield` for options 2 and 3):
+
     quantumshield scan tls example.com:443
     quantumshield scan certificates ./certs
     quantumshield scan code ./project
     quantumshield report --format html -o report.html
-    quantumshield dashboard
+    quantumshield dashboard        # http://127.0.0.1:8080
+
+Results are saved to `.quantumshield/inventory.json` in the folder you run from, and the
+dashboard shows that inventory, so run it from the same folder as your scans
+(or pass `--inventory <file>` to both).
 
 Only scan systems you are authorised to test.
 
